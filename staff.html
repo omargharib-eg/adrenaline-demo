@@ -34,6 +34,10 @@ h1{font-size:1.1rem;color:#d9b382;margin:0}
 .ok{background:#d9b382;color:#141210;border:0;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:700;font-size:.85rem}
 .no{background:transparent;color:#e08a6a;border:1px solid rgba(224,138,106,.5);border-radius:10px;padding:8px 16px;font-family:inherit;font-size:.85rem}
 .empty{color:#8f8578;text-align:center;margin:30px 0}
+.s-new{background:rgba(217,179,130,.18);color:#d9b382;font-size:.72rem;border-radius:8px;padding:2px 9px;margin-right:6px}
+.s-prep{background:rgba(159,196,240,.16);color:#9fc4f0;font-size:.72rem;border-radius:8px;padding:2px 9px;margin-right:6px}
+.prep{background:transparent;color:#9fc4f0;border:1px solid rgba(159,196,240,.55);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:.85rem}
+.snd-on{background:rgba(143,191,143,.15)!important;color:#8fbf8f!important;border-color:rgba(143,191,143,.6)!important}
 .fin-t{color:#d9b382;font-size:.9rem;font-weight:700;margin:18px 0 8px}
 .f{display:flex;justify-content:space-between;gap:8px;background:#141312;border:1px solid rgba(217,179,130,.18);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:.85rem}
 .f .d{color:#a89c8c}
@@ -51,6 +55,7 @@ h1{font-size:1.1rem;color:#d9b382;margin:0}
     <button class="btn" id="test" type="button">طلب تجريبي</button>
     <button class="btn2" id="fin" type="button">المنتهية</button>
     <button class="btn2" id="del" type="button">حذف المنتهية</button>
+    <button class="btn2" id="snd" type="button">تشغيل الصوت</button>
   </div>
 </div>
 <div class="msg" id="msg"></div>
@@ -63,6 +68,33 @@ var ref = firebase.database().ref("orders");
 var CACHE = [];
 var showFin = false;
 var PASSWORD = "1234";
+var AC = null, SEEN = null;
+function unlockAudio() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+  } catch (e) { AC = null; return; }
+  var b = document.getElementById("snd");
+  if (b) { b.textContent = "الصوت شغال ✓"; b.className = "btn2 snd-on"; }
+}
+function beep(n) {
+  if (!AC) return;
+  var t = AC.currentTime;
+  for (var i = 0; i < n; i++) {
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + 0.32);
+    t += 0.42;
+  }
+}
+var sndBtn = document.getElementById("snd");
+if (sndBtn) sndBtn.onclick = unlockAudio;
+document.addEventListener("touchstart", unlockAudio);
+document.addEventListener("click", unlockAudio);
 
 ref.on("value", function (snap) {
   CACHE = [];
@@ -71,6 +103,11 @@ ref.on("value", function (snap) {
     o.key = c.key;
     CACHE.push(o);
   });
+  var fresh = 0;
+  if (SEEN) { CACHE.forEach(function (o) { if (o.status === "new" && !SEEN[o.key]) fresh++; }); }
+  SEEN = {};
+  CACHE.forEach(function (o) { SEEN[o.key] = 1; });
+  if (fresh) { beep(fresh > 1 ? 4 : 3); if (navigator.vibrate) navigator.vibrate([250, 120, 250]); }
   render();
 });
 
@@ -116,13 +153,17 @@ function renderList() {
   a.forEach(function (o) {
     var d = document.createElement("div");
     d.className = "o";
-    var x = '<div class="oh"><span class="tb">طاولة ' + (o.table || "؟") + '</span>' + etaHTML(o) + '</div>';
+    var st = o.status === "prep" ? '<span class="s-prep">بيتحضر</span>' : '<span class="s-new">جديد</span>';
+    var x = '<div class="oh"><span><span class="tb">طاولة ' + (o.table || "؟") + '</span> ' + st + '</span>' + etaHTML(o) + '</div>';
     (o.items || []).forEach(function (it) {
       x += '<div class="li"><span>' + it.n + ' <span class="sz">' + (it.s || "") + '</span></span><span>' + (it.p || 0) + ' ج</span></div>';
     });
     if (o.note) x += '<div class="nt">' + o.note + '</div>';
-    x += '<div class="of"><span class="tot">' + o.total + ' ج · ' + hm(o.time) + '</span><span class="acts2"><button class="ok" type="button">تم</button><button class="no" type="button">إلغاء</button></span></div>';
+    var pb = o.status === "prep" ? "" : '<button class="prep" type="button">بيتحضر</button>';
+    x += '<div class="of"><span class="tot">' + o.total + ' ج · ' + hm(o.time) + '</span><span class="acts2">' + pb + '<button class="ok" type="button">تم</button><button class="no" type="button">إلغاء</button></span></div>';
     d.innerHTML = x;
+    var pbEl = d.querySelector(".prep");
+    if (pbEl) pbEl.onclick = function () { setStatus(o.key, "prep"); };
     d.querySelector(".ok").onclick = function () { setStatus(o.key, "done"); };
     d.querySelector(".no").onclick = function () { setStatus(o.key, "cancel"); };
     list.appendChild(d);
