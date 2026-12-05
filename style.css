@@ -196,3 +196,14 @@ footer{padding:24px 24px 40px}
 
 .statusbar{padding-left:36px}
 .statusbar .xbtn{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:1.1rem;line-height:1;padding:4px 6px;cursor:pointer;opacity:.75}
+@media (max-width:700px){
+  .fbar{flex-wrap:nowrap;gap:6px;justify-content:space-between;align-items:center}
+  .fbrand{gap:8px;min-width:0}
+  .flogo{width:52px;height:52px;border-width:1.5px}
+  .fbrand span{font-size:.72rem;letter-spacing:1.5px;padding:4px 0;border-top:1px solid rgba(217,179,130,.6);border-bottom:1px solid rgba(217,179,130,.6)}
+  .credit{min-width:0;padding:8px 10px;border-radius:12px}
+  .credit .cname{font-size:.55rem;letter-spacing:.5px;margin-bottom:2px}
+  .credit .ctitle{font-size:.85rem;margin-bottom:5px}
+  .credit .cig{font-size:.62rem;padding:3px 7px;gap:4px}
+  .credit .cig svg{width:13px;height:13px}
+}
