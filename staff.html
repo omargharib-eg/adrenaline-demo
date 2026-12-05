@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة الطلبات</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0908;color:#f2e9dd;font-family:"Cairo",system-ui,sans-serif;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap}
+h1{font-size:1.1rem;color:#d9b382;margin:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:#d9b382;color:#141210;border:0;border-radius:10px;padding:8px 14px;font-family:inherit;font-weight:700;font-size:.8rem}
+.btn2{background:transparent;color:#d9b382;border:1px solid rgba(217,179,130,.45);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:.8rem}
+.msg{min-height:18px;font-size:.8rem;color:#d9b382;text-align:center;margin-bottom:10px}
+.msg.bad{color:#e08a6a}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.st{background:#141312;border:1px solid rgba(217,179,130,.25);border-radius:14px;padding:10px}
+.st b{display:block;font-size:.75rem;color:#8f8578;font-weight:400;margin-bottom:4px}
+.st .n{color:#d9b382;font-weight:700;font-size:1rem}
+.st .m{font-size:.75rem;color:#a89c8c}
+.o{background:#141312;border:1px solid rgba(217,179,130,.28);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.oh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.tb{background:#d9b382;color:#141210;font-weight:700;border-radius:9px;padding:3px 12px;font-size:.95rem}
+.eta{font-size:.78rem;color:#8f8578}
+.eta.late{color:#e08a6a}
+.li{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;padding:4px 0;border-bottom:1px dashed rgba(217,179,130,.15)}
+.li:last-of-type{border:0}
+.sz{color:#a89c8c;font-size:.8rem}
+.nt{margin-top:8px;background:rgba(217,179,130,.1);border-right:3px solid #d9b382;padding:7px 10px;border-radius:8px;font-size:.85rem}
+.of{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
+.tot{color:#d9b382;font-weight:700}
+.acts2{display:flex;gap:8px}
+.ok{background:#d9b382;color:#141210;border:0;border-radius:10px;padding:8px 16px;font-family:inherit;font-weight:700;font-size:.85rem}
+.no{background:transparent;color:#e08a6a;border:1px solid rgba(224,138,106,.5);border-radius:10px;padding:8px 16px;font-family:inherit;font-size:.85rem}
+.empty{color:#8f8578;text-align:center;margin:30px 0}
+.fin-t{color:#d9b382;font-size:.9rem;font-weight:700;margin:18px 0 8px}
+.f{display:flex;justify-content:space-between;gap:8px;background:#141312;border:1px solid rgba(217,179,130,.18);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:.85rem}
+.f .d{color:#a89c8c}
+.f .s-done{color:#8fbf8f}
+.f .x{background:transparent;border:1px solid rgba(224,138,106,.5);color:#e08a6a;border-radius:8px;padding:2px 9px;font-family:inherit;font-size:.85rem;line-height:1.2}
+.f .s-cancel{color:#e08a6a}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+<div class="top">
+  <h1>شاشة الطلبات</h1>
+  <div class="acts">
+    <button class="btn" id="test" type="button">طلب تجريبي</button>
+    <button class="btn2" id="fin" type="button">المنتهية</button>
+    <button class="btn2" id="del" type="button">حذف المنتهية</button>
+  </div>
+</div>
+<div class="msg" id="msg"></div>
+<div class="stats" id="stats"></div>
+<div id="list"></div>
+<div id="finbox"></div>
+<script>
+firebase.initializeApp({ databaseURL: "https://adrenaline-cafe-b2ef2-default-rtdb.firebaseio.com" });
+var ref = firebase.database().ref("orders");
+var CACHE = [];
+var showFin = false;
+var PASSWORD = "1234";
+
+ref.on("value", function (snap) {
+  CACHE = [];
+  snap.forEach(function (c) {
+    var o = c.val() || {};
+    o.key = c.key;
+    CACHE.push(o);
+  });
+  render();
+});
+
+function all() { return CACHE; }
+
+function p2(n) { return (n < 10 ? "0" : "") + n; }
+function hm(t) { var d = new Date(t); return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+function dm(t) { var d = new Date(t); return p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + " · " + hm(t); }
+
+function sameDay(t, r) {
+  var d = new Date(t), x = new Date(r);
+  return d.getFullYear() === x.getFullYear() && d.getMonth() === x.getMonth() && d.getDate() === x.getDate();
+}
+
+function statsHTML() {
+  var a = all().filter(function (o) { return o.status !== "cancel"; });
+  var now = Date.now();
+  var day = a.filter(function (o) { return sameDay(o.time, now); });
+  var mon = a.filter(function (o) {
+    var d = new Date(o.time), n = new Date(now);
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
+  });
+  var yr = a.filter(function (o) { return new Date(o.time).getFullYear() === new Date(now).getFullYear(); });
+  function sum(x) { var s = 0; x.forEach(function (o) { s += (o.total || 0); }); return s; }
+  function box(t, x) {
+    return '<div class="st"><b>' + t + '</b><span class="n">' + x.length + ' طلب</span><span class="m">' + sum(x) + ' ج</span></div>';
+  }
+  return box("النهاردة", day) + box("الشهر", mon) + box("السنة", yr);
+}
+
+function etaHTML(o) {
+  var left = Math.round((o.time + 15 * 60000 - Date.now()) / 60000);
+  if (left > 0) return '<span class="eta">باقي ' + left + ' دقيقة</span>';
+  return '<span class="eta late">متأخر ' + Math.abs(left) + ' دقيقة</span>';
+}
+
+function renderList() {
+  var list = document.getElementById("list");
+  var a = all().filter(function (o) { return o.status !== "done" && o.status !== "cancel"; });
+  a.sort(function (x, y) { return x.time - y.time; });
+  if (!a.length) { list.innerHTML = '<div class="empty">مفيش طلبات شغالة دلوقتي</div>'; return; }
+  list.innerHTML = "";
+  a.forEach(function (o) {
+    var d = document.createElement("div");
+    d.className = "o";
+    var x = '<div class="oh"><span class="tb">طاولة ' + (o.table || "؟") + '</span>' + etaHTML(o) + '</div>';
+    (o.items || []).forEach(function (it) {
+      x += '<div class="li"><span>' + it.n + ' <span class="sz">' + (it.s || "") + '</span></span><span>' + (it.p || 0) + ' ج</span></div>';
+    });
+    if (o.note) x += '<div class="nt">' + o.note + '</div>';
+    x += '<div class="of"><span class="tot">' + o.total + ' ج · ' + hm(o.time) + '</span><span class="acts2"><button class="ok" type="button">تم</button><button class="no" type="button">إلغاء</button></span></div>';
+    d.innerHTML = x;
+    d.querySelector(".ok").onclick = function () { setStatus(o.key, "done"); };
+    d.querySelector(".no").onclick = function () { setStatus(o.key, "cancel"); };
+    list.appendChild(d);
+  });
+}
+
+function renderFin() {
+  var box = document.getElementById("finbox");
+  if (!showFin) { box.innerHTML = ""; return; }
+  var f = all().filter(function (o) { return o.status === "done" || o.status === "cancel"; });
+  f.sort(function (x, y) { return y.time - x.time; });
+  if (!f.length) { box.innerHTML = '<div class="fin-t">المنتهية</div><div class="empty">مفيش طلبات منتهية</div>'; return; }
+  var x = '<div class="fin-t">المنتهية (' + f.length + ') · اضغط ✕ عشان تمسح طلب واحد</div>';
+  f.slice(0, 40).forEach(function (o) {
+    var st = o.status === "done" ? '<span class="s-done">تم</span>' : '<span class="s-cancel">ملغي</span>';
+    var names = (o.items || []).map(function (it) { return it.n; }).join(" + ");
+    x += '<div class="f"><span>طاولة ' + (o.table || "؟") + ' · ' + names + '</span><span class="d">' + dm(o.time) + ' · ' + o.total + ' ج · ' + st + ' <button class="x" type="button" data-k="' + o.key + '">✕</button></span></div>';
+  });
+  box.innerHTML = x;
+  var btns = box.querySelectorAll(".f .x");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].onclick = function () {
+      var k = this.getAttribute("data-k");
+      askPassword(function () {
+        ref.child(k).remove();
+        say("اتمسح طلب واحد");
+      });
+    };
+  }
+}
+
+function askPassword(ok) {
+  var p = prompt("الباسورد؟");
+  if (p === null) return;
+  if (norm(p) !== norm(PASSWORD)) { say("الباسورد غلط", true); return; }
+  ok();
+}
+
+function render() {
+  document.getElementById("stats").innerHTML = statsHTML();
+  renderList();
+  renderFin();
+}
+
+function setStatus(key, s) {
+  ref.child(key).update({ status: s });
+}
+
+function norm(s) {
+  return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) {
+    return String("٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  }).replace(/\s+/g, "");
+}
+
+function say(t, bad) {
+  var m = document.getElementById("msg");
+  m.textContent = t;
+  m.className = bad ? "msg bad" : "msg";
+}
+
+document.getElementById("fin").onclick = function () {
+  showFin = !showFin;
+  renderFin();
+};
+
+document.getElementById("del").onclick = function () {
+  askPassword(function () {
+  var n = 0;
+  for (var i = 0; i < CACHE.length; i++) {
+    if (CACHE[i].status === "done" || CACHE[i].status === "cancel") {
+      ref.child(CACHE[i].key).remove();
+      n++;
+    }
+  }
+  say(n ? "اتمسح " + n + " طلب" : "مفيش طلبات منتهية");
+  });
+};
+
+document.getElementById("test").onclick = function () {
+  ref.push({
+    table: String(Math.floor(Math.random() * 20) + 1),
+    items: [{ n: "شاي", s: "وسط", p: 25 }, { n: "نسكافيه", s: "كبير", p: 45 }],
+    total: 70,
+    note: "",
+    time: Date.now(),
+    status: "new"
+  });
+};
+
+setInterval(render, 30000);
+</script>
+</body>
+</html>
